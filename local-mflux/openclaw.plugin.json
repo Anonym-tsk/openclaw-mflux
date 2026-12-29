@@ -1,0 +1,23 @@
+{
+  "id": "local-mflux",
+  "name": "Local MFLUX",
+  "description": "FLUX.2 Klein, Z-Image Turbo and Qwen Image 2.1 Turbo for main and guest with one shared queue.",
+  "categories": [
+    "other"
+  ],
+  "contracts": {
+    "tools": [
+      "mflux_generate"
+    ]
+  },
+  "toolMetadata": {
+    "mflux_generate": {
+      "optional": true
+    }
+  },
+  "configSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  }
+}

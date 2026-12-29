@@ -1,0 +1,16 @@
+{
+  "name": "local-mflux",
+  "version": "1.2.2",
+  "private": true,
+  "type": "module",
+  "description": "FLUX.2 Klein, Z-Image Turbo and Qwen Image 2.1 Turbo for main and guest with one shared queue.",
+  "openclaw": {
+    "extensions": [
+      "./dist/index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.12.20",
+      "minGatewayVersion": "2026.12.20"
+    }
+  }
+}
