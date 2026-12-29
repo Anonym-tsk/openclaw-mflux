@@ -31,7 +31,7 @@ try {
   assert.equal(opts.optional,true);
   assert.equal(typeof opts.promptGuidance,"string");
   const rules = opts.promptGuidance;
-  for (const token of ["mflux_generate","fast","quality","ultra","hq","English","lettering","queue","MEDIA:","resend","this conversation","Russian","exec","message tool"]) {
+  for (const token of ["mflux_generate","fast","quality","ultra","hq","English","lettering","queue","MEDIA:","resend","this conversation","report the error briefly in English","exec","message tool"]) {
     assert.ok(rules.includes(token), "Missing guidance for " + token);
   }
   assert(!rules.includes("/Users/") && !rules.includes("sourceReply"));

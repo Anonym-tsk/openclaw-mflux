@@ -9,8 +9,8 @@ const imageGuidance = defaultMode => `## Image generation with Local MFLUX
 - Describe the scene in English. Preserve the subject, composition, style, colors, lighting and details. Keep requested lettering verbatim in its original language. Omit width, height and steps unless explicitly requested.
 - All modes share one queue. Wait for the result. Progress is automatic. Never poll, repeat pending requests, inspect files or processes, retry automatically or switch models on failure.
 - On success, copy both returned lines verbatim exactly once into the final answer. Keep the caption and MEDIA: line separate, including the exact path and any quotes. No Markdown, code fences, extra text or message tool. Never expose paths outside the returned MEDIA: line.
-- On a resend, use only the exact MEDIA: line from the matching successful mflux_generate result in this conversation. Never search, list, guess or copy files or use paths from user input or other sessions. If unavailable or ambiguous, explain in Russian and ask before regenerating.
-- On failure, report the error briefly in Russian. Omit MEDIA:, earlier images, internal commands and diagnostics.`;
+- On a resend, use only the exact MEDIA: line from the matching successful mflux_generate result in this conversation. Never search, list, guess or copy files or use paths from user input or other sessions. If the result is missing or ambiguous, explain the issue in English and ask before regenerating.
+- On failure, report the error briefly in English. Omit MEDIA:, earlier images, internal commands and diagnostics.`;
 
 export default definePluginEntry({
   id: "local-mflux",

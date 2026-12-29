@@ -34,7 +34,7 @@ const tasks = contexts.flatMap(ctx => ["fast","quality","ultra"].map(async mode 
   assert.equal(out.content[0].type,"text");
   const lines=out.content[0].text.split("\n");
   assert.equal(lines.length,2);
-  assert.match(lines[0],/^✅ .+ · генерация 12,3 с$/);
+  assert.match(lines[0],/^✅ .+ · Generated in 12\.3 s$/);
   assert.equal(lines[1],"MEDIA:"+path);
   assert(!/sourceReply|mediaUrls?|attachments|wrong\.png/.test(JSON.stringify(out)));
   assert(!paths.has(lines[1]));

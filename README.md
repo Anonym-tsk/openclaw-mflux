@@ -11,8 +11,8 @@ Generate images on an Apple Silicon Mac from [OpenClaw](https://github.com/openc
 ## Requirements
 
 - Apple Silicon macOS running the OpenClaw Gateway, OpenClaw 2026.12.20 or newer, and a working `/usr/bin/python3` (3.9+).
-- [Install MFLUX](https://github.com/mflux-community/mflux#installation) with the CLI programs for your chosen modes. The default executable directory is `~/.local/bin`.
-- Local model directories in MFLUX format. Use a build that supports the model families and [compute and cache flags](https://github.com/mflux-community/mflux/blob/main/src/mflux/models/common/README.md) below. Only the selected mode needs to be installed for a given call.
+- [MFLUX](#install-mflux) with the CLI programs for your chosen modes.
+- [Local model directories](#download-models-to-models) in MFLUX format. Use a build that supports the model families and [compute and cache flags](https://github.com/mflux-community/mflux/blob/main/src/mflux/models/common/README.md) below. Only the selected mode needs to be installed for a given call.
 
 | Mode | Model | Executable | Default directory | Steps | Guidance |
 | --- | --- | --- | --- | ---: | ---: |
@@ -22,7 +22,67 @@ Generate images on an Apple Silicon Mac from [OpenClaw](https://github.com/openc
 
 The plugin does not install weights. MFLUX and its dependencies may contact Hugging Face for metadata or missing components. Paths starting with `~/` refer to the Gateway user's home directory.
 
-## Install
+## Install MFLUX
+
+Run these commands on the Apple Silicon Mac as the macOS user who runs the Gateway. If you already have [uv](https://docs.astral.sh/uv/getting-started/installation/), skip the Homebrew step.
+
+```sh
+brew install uv
+```
+
+[Install or update MFLUX](https://github.com/mflux-community/mflux#installation) in an isolated Python 3.12 environment. The plugin's worker continues to use `/usr/bin/python3`.
+
+```sh
+uv tool install --python 3.12 --upgrade mflux
+uv tool list
+uv tool dir --bin
+```
+
+The plugin looks for the executables in `~/.local/bin`. If `uv tool dir --bin` prints a different directory, set [`binDir`](#optional-configuration) to that absolute path. Check that the commands are executable in the directory reported by uv.
+
+```sh
+bin_dir="$(uv tool dir --bin)"
+for cmd in mflux-generate-flux2 mflux-generate-z-image-turbo mflux-generate-qwen-2.1; do
+  if [ -x "$bin_dir/$cmd" ]; then
+    echo "OK $cmd"
+  else
+    echo "Missing $bin_dir/$cmd"
+  fi
+done
+```
+
+## Download models to `~/models`
+
+Download only the modes you want to use. The three pre-quantized 4-bit models total about 20.5 GB before caches. The [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/en/guides/cli) runs through `uvx` without a separate `hf` installation. Each command downloads a complete model into the directory the plugin expects.
+
+```sh
+mkdir -p "$HOME/models"
+```
+
+**Fast** · [FLUX.2 Klein 4B](https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q4) · 4.6 GB
+
+```sh
+uvx hf download mflux-community/flux2-klein-4b-mflux-q4 \
+  --local-dir "$HOME/models/flux2-klein-4b-q4"
+```
+
+**Quality** (default) · [Z-Image Turbo](https://huggingface.co/mflux-community/z-image-turbo-mflux-q4) · 5.9 GB
+
+```sh
+uvx hf download mflux-community/z-image-turbo-mflux-q4 \
+  --local-dir "$HOME/models/z-image-turbo-q4"
+```
+
+**Ultra** · [Qwen Image 2.1 Turbo](https://huggingface.co/mflux-community/qwen-image-2-1-turbo-mflux-q4) · 10.0 GB
+
+```sh
+uvx hf download mflux-community/qwen-image-2-1-turbo-mflux-q4 \
+  --local-dir "$HOME/models/qwen-image-2.1-turbo-q4"
+```
+
+If you already have compatible weights elsewhere, set [`models.<mode>.path`](#optional-configuration) to the existing directory. If you install only one model, set `defaultMode` to that mode and request it explicitly in chat.
+
+## Install the OpenClaw plugin
 
 Review the code before installing. The plugin runs a Python worker and local MFLUX executables with the Gateway user's privileges.
 
@@ -121,7 +181,7 @@ Run `openclaw config validate` after editing. Check the [manifest](local-mflux/o
 - A resend should reuse the matching successful result from the same chat. Never select the newest file in a shared directory. These instructions guide the model. Separate file and tool permissions are necessary for isolation.
 - Incognito chats also save PNGs on disk. A client that shows an unprocessed response can expose the local media path. The CLI receives the prompt as a process argument. Treat generated files and chat history as private.
 - A FIFO queue serializes renders within a Gateway. A file lock under `~/Library/Caches/mflux-image-gen/` also prevents concurrent plugin renders across processes for that user. Independent terminal runs do not participate. OpenClaw may enforce a shorter overall deadline.
-- Progress updates include queue position, model and elapsed time. Step counts depend on MFLUX progress output and client support. Captions, status messages and errors use Russian as in 1.2.2.
+- Progress updates include queue position, model and elapsed time. Step counts depend on MFLUX progress output and client support. Captions, status messages and errors are in English.
 - The plugin writes timing and job metadata to `~/Library/Logs/openclaw/local-mflux.jsonl`. A `saved` event confirms storage only. For delivery errors compare the tool result with the final reply and Gateway logs. The plugin log excludes prompts, image contents and file paths.
 - If the tool is available but instructions are missing, check Gateway logs for `tool promptGuidance blocked`. OpenClaw can disable prompt modifications by policy.
 

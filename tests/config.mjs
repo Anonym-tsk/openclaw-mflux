@@ -68,6 +68,7 @@ pathlib.Path(args[args.index("--output")+1]).write_bytes(
   assert.deepEqual(await readArgs(),overrides);
   const short=createMfluxTool(ctx,save,{config:resolveConfig({...settings,timeoutSeconds:1}),log:()=>{}});
   const timeout=await short.execute("slow",{prompt:"slow"});
+  assert.match(timeout.content[0].text, /MFLUX timed out after 1 s of active rendering\./);
   assert.equal(timeout.details.timeoutMs,1000);
   assert.equal(timeout.details.timedOut,true);
   assert(!timeout.content[0].text.includes("MEDIA:"));

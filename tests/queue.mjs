@@ -66,27 +66,27 @@ pathlib.Path(argv[argv.index('--output')+1]).write_bytes(
   const a=start(0,"1","test-secret");
   const b=start(1,"2","cancel-pending",ctrl.signal).catch(e=>e.name);
   const c=start(1,"3","test-secret");
-  assert(notices[3].some(t=>t.includes("впереди 2")));
+  assert(notices[3].some(t=>t.includes("Queue position 3 · 2 ahead")));
   ctrl.abort();
-  assert(notices[3].some(t=>t.includes("впереди 1")));
+  assert(notices[3].some(t=>t.includes("Queue position 2 · 1 ahead")));
   assert.equal(await b,"AbortError");
   const [a1,c1]=await Promise.all([a,c]);
   assert.equal(a1.content[0].text.split("\n")[1],"MEDIA:/test/media/tool-image-generation/guest.png");
   assert.equal(c1.content[0].text.split("\n")[1],"MEDIA:/test/media/tool-image-generation/main.png");
-  assert(a1.content[0].text.includes("генерация"));
+  assert(a1.content[0].text.includes("Generated in "));
   assert(c1.details.waitMs>=a1.details.renderMs);
   for(const [id,n] of [[1,8],[3,6]]) {
     for(let i=1;i<=n;i++)assert(notices[id].some(t=>t.includes(i+"/"+n)));
   }
   const oom=await start(1,"4","oom");
-  assert(!oom.details.ok && oom.content[0].text.includes("памяти"));
+  assert(!oom.details.ok && oom.content[0].text.includes("Not enough memory"));
   const silent=await start(1,"5","silent");
   assert(silent.details.ok && !notices[5].some(t=>t.includes("/6")));
   const controller=new AbortController();
   const hanging=start(0,"6","long",controller.signal).catch(e=>e.name);
   const after=start(1,"7","next");
-  for(let i=0;i<100&&!notices[6].some(t=>t.includes("Генерация"));i++)await delay(20);
-  assert(notices[6].some(t=>t.includes("Генерация")));
+  for(let i=0;i<100&&!notices[6].some(t=>t.includes("Generating"));i++)await delay(20);
+  assert(notices[6].some(t=>t.includes("Generating")));
   controller.abort();
   assert.equal(await hanging,"AbortError");
   assert((await after).details.ok);
@@ -110,7 +110,7 @@ pathlib.Path(argv[argv.index('--output')+1]).write_bytes(
     assert.equal(details.mode,mode,content[0].text);
     assert(content[0].text.includes(model));
     assert(notices[mode].some(t=>t.includes(model) && t.includes(steps+"/"+steps)));
-    if(index) assert(notices[mode].some(t=>t.includes(model) && t.includes("впереди "+index)));
+    if(index) assert(notices[mode].some(t=>t.includes(model) && t.includes(index+" ahead")));
     if(index) assert(details.waitMs>=trio[index-1].details.renderMs);
   }
   const mainUltra=await start(1,"mainUltra","portrait",undefined,"ultra");

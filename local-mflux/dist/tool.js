@@ -11,14 +11,14 @@ const SCRIPT = fileURLToPath(new URL("./render.py", import.meta.url));
 const HEADER = Buffer.from("89504e470d0a1a0a", "hex");
 const END = Buffer.from("0000000049454e44ae426082", "hex");
 const messages = new Map([
-  [2, "Проверь описание, режим, размеры и число шагов."],
-  [5, "На сервере нет программы MFLUX или модели для выбранного режима."],
-  [7, "MFLUX не смог создать изображение. Проверь параметры и доступную память."],
-  [9, "Недостаточно памяти для генерации."],
-  ["storage", "Не удалось сохранить PNG в OpenClaw."],
-  ["worker", "Не удалось запустить локальную генерацию."],
-  [130, "Генерация отменена."],
-  [8, "MFLUX не вернул готовый PNG."]
+  [2, "Check the prompt, mode, image dimensions and step count."],
+  [5, "The MFLUX executable or model for this mode is unavailable on the Gateway host."],
+  [7, "MFLUX could not generate the image. Check the settings and available memory."],
+  [9, "Not enough memory to generate the image."],
+  ["storage", "Could not save the PNG in OpenClaw."],
+  ["worker", "Could not start the local image generator."],
+  [130, "Image generation canceled."],
+  [8, "MFLUX did not return a complete PNG."]
 ]);
 
 const allowed = ctx => typeof ctx?.agentId === "string" && ctx.agentId.trim().length > 0 &&
@@ -122,7 +122,7 @@ export function createMfluxTool(ctx, save, {config = resolveConfig(), run = rend
       const began = performance.now();
       let activeAt, elapsedMs, step=0, queueAhead, timer, closed=false, lastText;
       const duration = () => elapsedMs ?? (activeAt == null ? 0 : Math.round(performance.now()-activeAt));
-      const seconds = ms => (ms/1000).toFixed(1).replace(".", ",") + " с";
+      const seconds = ms => (ms/1000).toFixed(1) + " s";
       function note(event, extra={}) {
         log({...fields, event, waitMs:Math.round((activeAt ?? performance.now())-began),
           renderMs: duration(), step, ...extra});
@@ -140,18 +140,18 @@ export function createMfluxTool(ctx, save, {config = resolveConfig(), run = rend
         if (queueAhead === ahead) return;
         queueAhead=ahead;
         note("queued", {ahead});
-        status("⏳ " + model + " · В очереди №" + (ahead+1) + " · впереди " + ahead);
+        status("⏳ " + model + " · Queue position " + (ahead+1) + " · " + ahead + " ahead");
       }
       function refresh() {
-        const label = step === job.steps ? "Сохраняю" : "Генерация";
+        const label = step === job.steps ? "Finalizing" : "Generating";
         const count = step ? " · " + step + "/" + job.steps : "";
-        status("🎨 " + model + count + " · " + label + " · " + Math.floor(duration()/1000) + " с");
+        status("🎨 " + model + count + " · " + label + " · " + Math.floor(duration()/1000) + " s");
       }
       function notify(data) {
         if (closed || !data || signal?.aborted) return;
         if (data.event === "waiting") {
           note("lock_wait");
-          status("⏳ " + model + " · MFLUX занят · жду освобождения");
+          status("⏳ " + model + " · Waiting for MFLUX to become available");
         } else if (data.event === "started" && activeAt == null) {
           activeAt = performance.now();
           note("started");
@@ -172,7 +172,7 @@ export function createMfluxTool(ctx, save, {config = resolveConfig(), run = rend
       try {
         const bytes=await enqueue(async () => {
           check();
-          status("🎨 Запускаю " + model);
+          status("🎨 Starting " + model);
           try { return await run(job, signal, notify); }
           finally {
             clearInterval(timer);
@@ -183,11 +183,11 @@ export function createMfluxTool(ctx, save, {config = resolveConfig(), run = rend
         if (!Buffer.isBuffer(bytes) || bytes.length < 57 || !bytes.subarray(0,8).equals(HEADER) ||
             !bytes.subarray(-12).equals(END)) throw Object.assign(new Error("PNG"), {code:8});
         phase="storage";
-        status("📎 Сохраняю изображение");
+        status("📎 Saving image");
         const image=await save(bytes, "image/png", "tool-image-generation", bytes.length,
           undefined, undefined, {assertCommitAllowed: check});
         check();
-        const text="✅ " + model + " · генерация " + seconds(duration()) + "\n" + mediaLine(image?.path);
+        const text="✅ " + model + " · Generated in " + seconds(duration()) + "\n" + mediaLine(image?.path);
         note("saved");
         return {
           content: [{type:"text", text}],
@@ -206,7 +206,7 @@ export function createMfluxTool(ctx, save, {config = resolveConfig(), run = rend
         note(code === 124 ? "timeout" : "error", {code});
         check();
         const reason = code === 124
-          ? `MFLUX остановлен по таймауту (${config.timeoutSeconds} с активной генерации).`
+          ? `MFLUX timed out after ${config.timeoutSeconds} s of active rendering.`
           : messages.get(code);
         const response = fail(model + " · " + reason);
         if (code === 124) Object.assign(response.details, {timedOut:true, timeoutMs:config.timeoutSeconds * 1000});
