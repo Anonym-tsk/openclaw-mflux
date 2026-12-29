@@ -52,7 +52,7 @@ pathlib.Path(argv[argv.index('--output')+1]).write_bytes(
     assert(b.includes(agentId==="guest"?"z-image-turbo":"flux2-klein-4b") || b.includes("qwen-image-2.1-turbo"));
     return {path:"/test/media/tool-image-generation/"+agentId+".png"};
   }));
-  assert.equal(createMfluxTool({agentId:"other"}),null);
+  assert.equal(createMfluxTool({agentId:""}),null);
   const notices={};
   function start(agent,id,prompt,signal,mode=agent?"fast":"hq") {
     notices[id]=[];
@@ -90,7 +90,7 @@ pathlib.Path(argv[argv.index('--output')+1]).write_bytes(
   controller.abort();
   assert.equal(await hanging,"AbortError");
   assert((await after).details.ok);
-  const simulated=createMfluxTool({agentId:"main"},null,async()=>{throw Object.assign(new Error(),{code:124})});
+  const simulated=createMfluxTool({agentId:"main"},null,{run:async()=>{throw Object.assign(new Error(),{code:124})}});
   const result=await simulated.execute("8",{prompt:"never logged"});
   assert(result.details.timedOut && result.details.timeoutMs===600000);
   await record({event:"test_end"});

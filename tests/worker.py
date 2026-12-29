@@ -10,7 +10,7 @@ import fcntl
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"local-mflux/dist"))
 import render
 
-assert render.TIMEOUT == 600
+
 events=[]
 render.event=lambda name,**data:events.append((name,data))
 p=render.Progress(6)
@@ -22,12 +22,11 @@ p.feed(b"\r50%|###| 3/6 [00:03\r83%|###| 5/6 [00:01]\n")
 assert [x[1]["current"] for x in events]==[3,5]
 with tempfile.TemporaryDirectory() as td:
     # A shorter deadline for this subprocess only. Hold the lock for longer.
-    job=json.dumps(dict(prompt="test",mode="fast",steps=6,width=1024,height=1024)).encode()
+    job=json.dumps(dict(prompt="test",mode="fast",steps=6,width=1024,height=1024,timeoutSeconds=.3,modelPath="/test")).encode()
     src="""import sys, pathlib
 sys.path.insert(0,sys.argv[1])
 import render
 render.CACHE=pathlib.Path(sys.argv[2])
-render.TIMEOUT=.3
 render.arguments=lambda job,output:[sys.executable,'-c','import time; time.sleep(15)']
 render.os.access=lambda *a:True
 render.Path.is_dir=lambda *a:True

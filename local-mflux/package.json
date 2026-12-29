@@ -1,9 +1,9 @@
 {
   "name": "local-mflux",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "private": true,
   "type": "module",
-  "description": "FLUX.2 Klein, Z-Image Turbo and Qwen Image 2.1 Turbo for main and guest with one shared queue.",
+  "description": "Generate images locally on Apple Silicon with FLUX.2 Klein, Z-Image Turbo and Qwen Image 2.1 Turbo. One queue serves all permitted agents.",
   "openclaw": {
     "extensions": [
       "./dist/index.js"
@@ -12,5 +12,6 @@
       "pluginApi": ">=2026.12.20",
       "minGatewayVersion": "2026.12.20"
     }
-  }
+  },
+  "license": "Apache-2.0"
 }

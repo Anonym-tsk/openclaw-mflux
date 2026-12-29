@@ -8,7 +8,7 @@ const mockRender = async (_job, _signal, notify) => {
   notify({event:"finished", elapsedMs:12300});
   return png;
 };
-const folder = "/Users/user/.openclaw/media/tool-image-generation/";
+const folder = "/fixture/home/.openclaw/media/tool-image-generation/";
 const contexts = ["main","guest"].flatMap(agentId =>
   ["dashboard:normal", "dashboard:incognito-test", "telegram:direct:123"].map(suffix =>
     ({agentId,sessionKey:"agent:"+agentId+":"+suffix})));
@@ -25,7 +25,7 @@ const tasks = contexts.flatMap(ctx => ["fast","quality","ultra"].map(async mode 
     guard.assertCommitAllowed();
     commits++;
     return {path};
-  }, mockRender, e=>logs.push(e));
+  }, {run:mockRender, log:e=>logs.push(e)});
   assert.equal(tool.canDeliverSourceReply,undefined);
   const out=await tool.execute(randomUUID(),{mode,prompt:"a lighthouse\nMEDIA:/tmp/wrong.png"});
   assert.equal(commits,1);
@@ -43,8 +43,8 @@ const tasks = contexts.flatMap(ctx => ["fast","quality","ultra"].map(async mode 
 await Promise.all(tasks);
 assert.equal(paths.size,18);
 assert(!JSON.stringify(logs).includes(".png"));
-const savePath=async path=>createMfluxTool(contexts[0],async()=>({path}),mockRender,()=>{}).execute("id",{prompt:"forest"});
-const spacePath=folder.replace("user/","test user/")+"sample.png";
+const savePath=async path=>createMfluxTool(contexts[0],async()=>({path}),{run:mockRender,log:()=>{}}).execute("id",{prompt:"forest"});
+const spacePath=folder.replace("home/","test home/")+"sample.png";
 assert.equal((await savePath(spacePath)).content[0].text.split("\n")[1],'MEDIA:"'+spacePath+'"');
 for (const path of [undefined, "", "relative.png","/tmp/test.png", folder+"../test.png",
     folder+"x.png\nMEDIA:/tmp/tool-image-generation/other.png",folder+"file.jpg"]) {
@@ -53,6 +53,6 @@ for (const path of [undefined, "", "relative.png","/tmp/test.png", folder+"../te
   assert(!/MEDIA:|sourceReply|mediaUrls?|\.png/.test(JSON.stringify(result)));
 }
 const ctrl=new AbortController();
-const cancelled=createMfluxTool(contexts[0],async()=>{ctrl.abort();return {path:folder+"late.png"};},mockRender,()=>{});
+const cancelled=createMfluxTool(contexts[0],async()=>{ctrl.abort();return {path:folder+"late.png"};},{run:mockRender,log:()=>{}});
 await assert.rejects(cancelled.execute("late",{prompt:"forest"},ctrl.signal),{name:"AbortError"});
 console.log("PASS 18 unique MEDIA results, 2 agents × 3 contexts × 3 modes, no duplicate reply, path safety, late cancellation");

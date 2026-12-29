@@ -1,7 +1,7 @@
 {
   "id": "local-mflux",
   "name": "Local MFLUX",
-  "description": "FLUX.2 Klein, Z-Image Turbo and Qwen Image 2.1 Turbo for main and guest with one shared queue.",
+  "description": "Generate images locally on Apple Silicon with FLUX.2 Klein, Z-Image Turbo and Qwen Image 2.1 Turbo. One queue serves all permitted agents.",
   "categories": [
     "other"
   ],
@@ -17,7 +17,117 @@
   },
   "configSchema": {
     "type": "object",
-    "properties": {},
-    "additionalProperties": false
+    "additionalProperties": false,
+    "properties": {
+      "binDir": {
+        "type": "string",
+        "pattern": "^(?:/|~/)[^\\x00-\\x1f]*$",
+        "default": "~/.local/bin",
+        "description": "Trusted directory containing the MFLUX executables."
+      },
+      "defaultMode": {
+        "type": "string",
+        "enum": [
+          "fast",
+          "quality",
+          "ultra"
+        ],
+        "default": "quality"
+      },
+      "width": {
+        "type": "integer",
+        "minimum": 1,
+        "default": 1024
+      },
+      "height": {
+        "type": "integer",
+        "minimum": 1,
+        "default": 1024
+      },
+      "timeoutSeconds": {
+        "type": "integer",
+        "minimum": 1,
+        "default": 600,
+        "description": "Maximum active render time in seconds. Queue time is excluded."
+      },
+      "computePrecision": {
+        "type": "string",
+        "enum": [
+          "float16",
+          "default"
+        ],
+        "default": "float16",
+        "description": "Choose default to omit the compute precision flag."
+      },
+      "mlxCacheLimitGb": {
+        "type": "integer",
+        "minimum": 1,
+        "default": 2
+      },
+      "models": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fast": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^(?:/|~/)[^\\x00-\\x1f]*$",
+                "default": "~/models/flux2-klein-4b-q4"
+              },
+              "steps": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 6
+              },
+              "guidance": {
+                "type": "number",
+                "minimum": 0,
+                "default": 1
+              }
+            }
+          },
+          "quality": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^(?:/|~/)[^\\x00-\\x1f]*$",
+                "default": "~/models/z-image-turbo-q4"
+              },
+              "steps": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 8
+              }
+            }
+          },
+          "ultra": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^(?:/|~/)[^\\x00-\\x1f]*$",
+                "default": "~/models/qwen-image-2.1-turbo-q4"
+              },
+              "steps": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 8
+              },
+              "guidance": {
+                "type": "number",
+                "minimum": 0,
+                "default": 1
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

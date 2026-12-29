@@ -1,6 +1,7 @@
-"""Single PNG worker for both agents. Only JSON on stdin and PNG on stdout."""
+"""Single PNG worker shared by all agents. Only JSON on stdin and PNG on stdout."""
 import fcntl
 import json
+import math
 import os
 from pathlib import Path
 import signal
@@ -11,32 +12,46 @@ import time
 import sys
 import tempfile
 
-HOME = Path.home()
-CACHE = HOME / "Library/Caches/mflux-image-gen"
+CACHE = Path.home() / "Library/Caches/mflux-image-gen"
 PRESETS = {
-    "fast": ("mflux-generate-flux2", "flux2-klein-4b", ["--guidance", "1.0"]),
-    "quality": ("mflux-generate-z-image-turbo", "z-image-turbo", []),
-    "ultra": ("mflux-generate-qwen-2.1", "qwen-image-2.1-turbo", ["--guidance", "1.0"]),
+    "fast": ("mflux-generate-flux2", "flux2-klein-4b"),
+    "quality": ("mflux-generate-z-image-turbo", "z-image-turbo"),
+    "ultra": ("mflux-generate-qwen-2.1", "qwen-image-2.1-turbo"),
 }
 
 
 def arguments(job, output):
-    if not isinstance(job, dict) or set(job) != {"prompt", "mode", "width", "height", "steps"}:
+    required = {"prompt", "mode", "width", "height", "steps", "modelPath", "binDir",
+                "computePrecision", "mlxCacheLimitGb", "timeoutSeconds"}
+    if not isinstance(job, dict) or set(job) - {"guidance"} != required:
         raise ValueError()
     prompt = job["prompt"]
     if not isinstance(prompt, str) or not prompt.strip() or "\0" in prompt:
         raise ValueError()
-    if any(type(job[k]) is not int or job[k] <= 0 for k in ("width", "height", "steps")):
+    for key in ("width", "height", "steps", "timeoutSeconds", "mlxCacheLimitGb"):
+        if type(job[key]) is not int or job[key] <= 0:
+            raise ValueError()
+    for key in ("binDir", "modelPath"):
+        if not isinstance(job[key], str) or not Path(job[key]).is_absolute():
+            raise ValueError()
+    cli, base = PRESETS[job["mode"]]
+    cmd = [str(Path(job["binDir"]) / cli), "--model", job["modelPath"], "--base-model", base]
+    if job["computePrecision"] == "float16":
+        cmd.extend(["--compute-precision", "float16"])
+    elif job["computePrecision"] != "default":
         raise ValueError()
-    cli, base, extra = PRESETS[job["mode"]]
-    return [str(HOME / ".local/bin" / cli), "--model", str(HOME / "models" / (base + "-q4")),
-            "--base-model", base, "--compute-precision", "float16", "--mlx-cache-limit-gb", "2",
-            "--prompt=" + prompt, "--steps", str(job["steps"]),
-            *extra, "--width", str(job["width"]), "--height", str(job["height"]),
+    cmd.extend(["--mlx-cache-limit-gb", str(job["mlxCacheLimitGb"]),
+                "--prompt=" + prompt, "--steps", str(job["steps"])])
+    if "guidance" in job:
+        value = job["guidance"]
+        if (job["mode"] == "quality" or type(value) not in (int, float)
+                or not math.isfinite(value) or value < 0):
+            raise ValueError()
+        cmd.extend(["--guidance", str(float(value))])
+    return [*cmd, "--width", str(job["width"]), "--height", str(job["height"]),
             "--output", str(output)]
 
 
-TIMEOUT = 600
 CANCELLED = False
 # Match tqdm's count column only. Keep the requested denominator and never
 # echo raw output: some MFLUX versions print a prompt and local file names.
@@ -96,7 +111,7 @@ def terminate(child):
         child.wait()
 
 
-def monitor(child, progress, start):
+def monitor(child, progress, start, timeout):
     # Both streams share a pipe. Drain without blocking deadline/cancel checks.
     pipe = child.stdout
     os.set_blocking(pipe.fileno(), False)
@@ -105,7 +120,7 @@ def monitor(child, progress, start):
         while True:
             if CANCELLED:
                 return 130
-            left = TIMEOUT - (time.monotonic() - start)
+            left = timeout - (time.monotonic() - start)
             if left <= 0:
                 return 124
             for key, _ in selector.select(min(0.25, left)):
@@ -136,7 +151,7 @@ def monitor(child, progress, start):
 def render(job, lock, workdir):
     output = workdir / "result.png"
     cmd = arguments(job, output)
-    if not os.access(cmd[0], os.X_OK) or not Path(cmd[2]).is_dir():
+    if not os.access(cmd[0], os.X_OK) or not Path(job["modelPath"]).is_dir():
         return 5
     if CANCELLED:
         return 130
@@ -147,7 +162,7 @@ def render(job, lock, workdir):
                           start_new_session=True, pass_fds=(lock.fileno(),)) as child:
         try:
             event("started")
-            code = monitor(child, progress, start)
+            code = monitor(child, progress, start, job["timeoutSeconds"])
         finally:
             terminate(child)
     event("finished", elapsedMs=round((time.monotonic() - start) * 1000))

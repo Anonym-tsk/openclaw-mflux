@@ -7,7 +7,7 @@ const base = new URL("../local-mflux/", import.meta.url);
 const json = async name => JSON.parse(await readFile(new URL(name, base), "utf8"));
 const meta = await json("package.json");
 const manifest = await json("openclaw.plugin.json");
-assert.equal(meta.version, "1.2.2");
+assert.equal(meta.version, "1.3.0");
 const modules = new Map([
   ["openclaw/plugin-sdk/plugin-entry", "export const definePluginEntry = entry => entry;"],
   ["openclaw/plugin-sdk/media-store", "export function saveMediaBuffer(){throw Error('unexpected write')}"]
@@ -35,14 +35,24 @@ try {
     assert.ok(rules.includes(token), "Missing guidance for " + token);
   }
   assert(!rules.includes("/Users/") && !rules.includes("sourceReply"));
-  for (const agentId of ["main","guest"]) {
+  for (const agentId of ["main","guest","studio"]) {
     assert.equal(factory({agentId}).name,opts.name);
     for (const flag of ["sandboxed","backgroundRun","memoryFlush"]) {
       assert.equal(factory({agentId,[flag]:true}),null);
     }
   }
-  assert.equal(factory({agentId:"other"}),null);
-  console.log("PASS plugin entry with stub SDK, named tool, unchanged scope, promptGuidance ("+rules.length+" chars)");
+  for (const agentId of ["", "  ", null, undefined]) assert.equal(factory({agentId}),null);
+  const pluginConfig = { defaultMode:"ultra", width:832, models:{ fast:{ steps:4, path:"/test/private-dir" } } };
+  entry.register({pluginConfig, registerTool(factory,opts) { registrations.push({factory,opts}); }});
+  const custom = registrations[1];
+  assert.match(custom.opts.promptGuidance, /Default to ultra/);
+  const params = custom.factory({agentId:"studio"}).parameters;
+  assert.match(params.properties.width.description,/832/);
+  assert.match(params.properties.steps.description,/fast 4/);
+  assert.match(params.properties.mode.description,/Default: ultra/);
+  assert(!JSON.stringify([params,custom.opts]).includes("private-dir"));
+  assert.match(opts.promptGuidance,/Default to quality/);
+  console.log("PASS plugin entry with stub SDK, named tool, custom agents and config, promptGuidance ("+rules.length+" chars)");
 } finally {
   hooks.deregister();
 }

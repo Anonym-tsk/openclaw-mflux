@@ -1,76 +1,142 @@
-# Local MFLUX 1.2.2 для OpenClaw
+# OpenClaw MFLUX
 
-Инструкции по генерации и повторной отправке теперь входят в плагин. Для main и guest действует один набор правил. Изменились только регистрация инструмента и номер версии. Обработка PNG, подпись, строка `MEDIA:`, очередь, параметры моделей и разрешения остались как в 1.2.1.
+Generate images on an Apple Silicon Mac from [OpenClaw](https://github.com/openclaw/openclaw) chats. The `local-mflux` plugin gives permitted agents one optional tool, `mflux_generate`. It runs [MFLUX](https://github.com/mflux-community/mflux) on the Gateway host and queues requests across agents so only one image renders at a time.
 
-## Обновление с 1.2.1
+## What's new in 1.3.0
 
-1. Распакуй архив в `~/Downloads`. Сохрани комплект 1.2.1 для отката. Дождись завершения заданий. Остановка Gateway прерывает активные задачи и завершает сеансы инкогнито.
-2. Выполни команды по очереди. Из-за предыдущего зависания установщика на этом MacBook для обновления здесь предусмотрена остановка Gateway. Флаг `--force` заменяет плагин с тем же ID.
+- Any named agent with access to the tool can use it. Check existing tool permissions before upgrading, especially if a profile grants plugins broadly.
+- Set model directories, executable directory, generation defaults and the render timeout in OpenClaw. An empty config preserves the 1.2.2 rendering defaults.
+- The tool still supplies its own instructions via `promptGuidance`. No skill or `AGENTS.md` edits are required.
 
-```bash
-cd "$HOME/Downloads/mflux-shared-1.2.2"
-openclaw gateway stop
-openclaw plugins install ./local-mflux --force
-openclaw gateway start
+## Requirements
+
+- Apple Silicon macOS running the OpenClaw Gateway, OpenClaw 2026.12.20 or newer, and a working `/usr/bin/python3` (3.9+).
+- [Install MFLUX](https://github.com/mflux-community/mflux#installation) with the CLI programs for your chosen modes. The default executable directory is `~/.local/bin`.
+- Local model directories in MFLUX format. Use a build that supports the model families and [compute and cache flags](https://github.com/mflux-community/mflux/blob/main/src/mflux/models/common/README.md) below. Only the selected mode needs to be installed for a given call.
+
+| Mode | Model | Executable | Default directory | Steps | Guidance |
+| --- | --- | --- | --- | ---: | ---: |
+| `fast` | FLUX.2 Klein 4B | `mflux-generate-flux2` | `~/models/flux2-klein-4b-q4` | 6 | 1.0 |
+| `quality` | Z-Image Turbo | `mflux-generate-z-image-turbo` | `~/models/z-image-turbo-q4` | 8 | MFLUX default |
+| `ultra` | Qwen Image 2.1 Turbo | `mflux-generate-qwen-2.1` | `~/models/qwen-image-2.1-turbo-q4` | 8 | 1.0 |
+
+The plugin does not install weights. MFLUX and its dependencies may contact Hugging Face for metadata or missing components. Paths starting with `~/` refer to the Gateway user's home directory.
+
+## Install
+
+Review the code before installing. The plugin runs a Python worker and local MFLUX executables with the Gateway user's privileges.
+
+```sh
+git clone https://github.com/Anonym-tsk/openclaw-mflux.git
+cd openclaw-mflux
+openclaw plugins install ./local-mflux
 openclaw plugins inspect local-mflux --runtime
 ```
 
-3. Проверь версию 1.2.2 и регистрацию `mflux_generate`. Если установка не удалась, верни Gateway в работу через `openclaw gateway start` и проверь версию. В этом случае пока оставь AGENTS.md без изменений.
-4. В журнале Gateway проверь, нет ли предупреждения `tool promptGuidance blocked by plugins.entries.local-mflux.hooks.allowPromptModification=false`. Оно означает, что политика блокирует встроенные инструкции. Если видишь его, оставь прежние правила в AGENTS.md. Плагин эту настройку не меняет.
-5. После успешного обновления убери только прежний раздел `## Image Generation` или `## Local image generation` с его подразделами из обоих файлов. Сохрани остальные разделы. Установщик эти файлы не редактирует. Вставлять новый текст не нужно.
+For an existing installation, run `openclaw plugins install ./local-mflux --force` from the updated checkout. If your Gateway needs a restart, wait for queued work to finish first. Restarting drops the in-memory queue and ends incognito chats. Check that the plugin is enabled and reports version 1.3.0.
 
-   - `~/.openclaw/workspace/AGENTS.md`
-   - `~/.openclaw/workspace-guest/AGENTS.md`
+Grant `mflux_generate` only to the intended agents. Merge this example into the existing agent entry in your OpenClaw config, preserving its other allowed tools and restrictions. Replace `studio` with your agent ID.
 
-6. Открой новый диалог. При доступном инструменте OpenClaw добавляет в системный промпт раздел `## Image generation with Local MFLUX`. В нём заданы выбор модели, перевод описания, работа с очередью, доставка, обработка ошибок и повторная отправка. Инструкции задают поведение модели. Права доступа по-прежнему определяет OpenClaw.
-
-[Регистрация promptGuidance](https://docs.openclaw.ai/plugins/building-plugins#prompt-guidance) · [Команды установки](https://docs.openclaw.ai/cli/plugins)
-
-## Как приходит изображение
-
-Плагин сохраняет PNG через `saveMediaBuffer` и возвращает Qwen две строки. Вторая содержит `MEDIA:` и точный путь, полученный при сохранении этого PNG. Qwen копирует обе строки в финальный ответ. Вызовов `sourceReply`, поиска файлов и копирования в `/tmp` в плагине нет. Такой результат возвращается в обычном чате, инкогнито и Telegram.
-
-[OpenClaw обрабатывает MEDIA: в автоматических ответах модели](https://docs.openclaw.ai/reference/rich-output-protocol). Если канал требует отправки через инструмент `message`, обычная строка в ответе может не сработать. Плагин не меняет режим доставки или права агентов. Для guest не нужно включать exec или доступ к файловой системе.
-
-Это эксперимент с доставкой. Плагин не исправляет переполнение стека Gateway. Если модель ошибётся при копировании пути или клиент покажет текст без обработки, получатель может увидеть локальный путь. В инкогнито PNG по-прежнему сохраняется на диске. Перед использованием с гостями проверь результат на безопасной тестовой картинке.
-
-## Проверка
-
-Открой новые чаты и попроси нарисовать разные объекты в режиме fast. Например, красный маяк в обычном чате, зелёный поезд в инкогнито и жёлтую лодку в Telegram. Дождись завершения каждого запроса. Для каждого ожидается одна подпись и одна соответствующая картинка. Проверь повторную отправку в том же чате. Новая генерация и поиск файлов не нужны.
-
-Если возникнет ошибка, сопоставь время события `saved`, имя PNG в ответе инструмента, строку MEDIA в ответе агента и журнал Gateway. Не бери последний файл из общего каталога. Он может принадлежать другой сессии. Если в журнале снова есть `webchat media finalization failed`, передача через ответ модели тоже попала в проблемный этап.
-
-## Модели
-
-| Режим | Модель | Шаги | Guidance | Папка в ~/models |
-|---|---|---:|---|---|
-| fast | FLUX.2 Klein 4B | 6 | 1.0 | flux2-klein-4b-q4 |
-| quality или hq | Z-Image Turbo | 8 | штатный | z-image-turbo-q4 |
-| ultra | Qwen Image 2.1 Turbo | 8 | 1.0 | qwen-image-2.1-turbo-q4 |
-
-Все три режима запускаются с `--compute-precision float16 --mlx-cache-limit-gb 2` и штатными текстовыми энкодерами. Размер по умолчанию 1024×1024. Можно явно передать ширину, высоту и число шагов. Seed не фиксируется. Лимит 2 ГБ относится только к кешу буферов MLX. Модель Qwen в отдельном тесте занимала 11,53 ГБ Peak MLX. Совместное использование памяти с oMLX зависит от текущей нагрузки. Плагин не выгружает языковую модель.
-
-Нужны исполняемые файлы `mflux-generate-flux2`, `mflux-generate-z-image-turbo` и `mflux-generate-qwen-2.1` в `~/.local/bin`. Плагин обращается к локальным каталогам весов. Библиотеки могут обращаться к Hugging Face за метаданными и недостающими компонентами. Установка комплекта не скачивает веса.
-
-## Очередь и статусы
-
-Одновременно работает один процесс генерации. Внутри Gateway очередь общая для main и guest. Между процессами используется блокировка `~/Library/Caches/mflux-image-gen/generation.lock`. Ручные запуски MFLUX в терминале не учитываются.
-
-Позиция 2 означает одно задание впереди. Плагин сообщает название модели, позицию, запуск, шаги и время. При отсутствии распознаваемых строк tqdm остаётся таймер с интервалом 15 секунд. После последнего шага ещё может идти декодирование PNG. Активная генерация ограничена 600 секундами, ожидание слота в этот таймер не входит. Общий тайм-аут OpenClaw может наступить раньше.
-
-Плагин передаёт прогресс через onUpdate. В Telegram с уже настроенным режимом progress и toolProgress ничего менять не нужно. Нативный клиент macOS 2026.12.20 может показать только общее состояние инструмента. Время в подписи включает загрузку модели и запись PNG, без очереди и доставки.
-
-## Диагностика и откат
-
-Журнал `~/Library/Logs/openclaw/local-mflux.jsonl` содержит job, агента, модель, режим, размеры, шаги и время ожидания и работы в миллисекундах. Событие saved подтверждает сохранение в медиахранилище OpenClaw. Плагин не пишет в журнал текст промпта, содержимое изображения и Telegram ID. История чата и журналы OpenClaw существуют отдельно.
-
-Если модель или CLI отсутствует, ошибка касается только выбранного режима. При нехватке памяти проверь активные задачи на MacBook. Для отката дождись завершения заданий, повтори установку из папки 1.2.1 и верни прежние разделы AGENTS.md у обоих агентов.
-
-Автономные тесты используют имитацию SDK OpenClaw и CLI MFLUX. Для теста регистрации нужен Node.js с module.registerHooks (проверено на Node.js 26). Команды для запуска из корня распакованного комплекта на macOS приведены ниже.
-
-```bash
-/usr/bin/python3 -B tests/worker.py
-node tests/registration.mjs
-node tests/queue.mjs
-node tests/delivery.mjs
+```json
+{
+  "agents": {
+    "entries": {
+      "studio": {
+        "tools": {
+          "alsoAllow": ["mflux_generate"]
+        }
+      }
+    }
+  }
+}
 ```
+
+The plugin requires a named agent and skips sandboxed runs, background runs and memory flushes. It does not grant shell or file access to the agent. Existing deny rules still apply. See [OpenClaw tool registration](https://docs.openclaw.ai/plugins/building-plugins#prompt-guidance) and [plugin commands](https://docs.openclaw.ai/cli/plugins).
+
+## Try it
+
+In a new chat, ask for **a red lighthouse in a winter storm in fast mode**. Look for one caption and one image. Try **a mountain lake in quality mode** or **a studio portrait of a violinist in ultra mode** to check the other presets.
+
+The agent chooses the mode using the tool guidance. It should prioritize explicit requests, translate the scene to English and preserve requested lettering. The legacy tool argument `hq` maps to `quality`. If the agent omits the mode, the configured default applies.
+
+For example, the agent can request a single render with these arguments.
+
+```json
+{
+  "prompt": "A red lighthouse above a frozen bay at sunrise",
+  "mode": "fast",
+  "width": 1024,
+  "height": 768,
+  "steps": 6
+}
+```
+
+## Optional configuration
+
+Add the following settings under `plugins.entries.local-mflux.config` in your OpenClaw configuration. All fields are optional. This example changes the default mode, the active render deadline, and two presets. Omitted values keep their defaults.
+
+```json
+{
+  "plugins": {
+    "entries": {
+      "local-mflux": {
+        "config": {
+          "binDir": "~/.local/bin",
+          "defaultMode": "fast",
+          "width": 1024,
+          "height": 1024,
+          "computePrecision": "float16",
+          "mlxCacheLimitGb": 2,
+          "timeoutSeconds": 900,
+          "models": {
+            "fast": { "steps": 5, "guidance": 1.0 },
+            "ultra": { "path": "/Volumes/Models/qwen-image-2.1-turbo-q4" }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `binDir` | `~/.local/bin` | Trusted directory containing the fixed CLI names above |
+| `defaultMode` | `quality` | `fast`, `quality` or `ultra` |
+| `width`, `height` | 1024 each | Positive integer pixel dimensions |
+| `timeoutSeconds` | 600 | Positive integer seconds of active rendering, excluding queue and lock wait |
+| `computePrecision` | `float16` | Use `default` to omit the precision flag and let MFLUX choose |
+| `mlxCacheLimitGb` | 2 | Positive integer GB for the MLX buffer cache. Total memory use can be higher |
+| `models.<mode>.path` | See preset table | Absolute or home-relative directory for the corresponding model family |
+| `models.<mode>.steps` | See preset table | Positive integer step count |
+| `models.<mode>.guidance` | 1.0 | Nonnegative number for fast and ultra only |
+
+Use absolute paths or `~/` paths for directories. Keep `binDir` under trusted administrator control. Explicit tool arguments override width, height, mode and steps for one request. The model cannot pass a custom executable, weights path, deadline or extra CLI flags. Configuring a path changes the weights directory only. Each mode keeps its own base model and CLI.
+
+Run `openclaw config validate` after editing. Check the [manifest](local-mflux/openclaw.plugin.json) for the full schema.
+
+## Delivery, queue and privacy
+
+- The plugin saves the PNG with OpenClaw's media store. The agent copies the caption and exact `MEDIA:` line into its final reply. This requires [automatic visible replies](https://docs.openclaw.ai/reference/rich-output-protocol). A channel requiring the message tool may need a different delivery setup.
+- A resend should reuse the matching successful result from the same chat. Never select the newest file in a shared directory. These instructions guide the model. Separate file and tool permissions are necessary for isolation.
+- Incognito chats also save PNGs on disk. A client that shows an unprocessed response can expose the local media path. The CLI receives the prompt as a process argument. Treat generated files and chat history as private.
+- A FIFO queue serializes renders within a Gateway. A file lock under `~/Library/Caches/mflux-image-gen/` also prevents concurrent plugin renders across processes for that user. Independent terminal runs do not participate. OpenClaw may enforce a shorter overall deadline.
+- Progress updates include queue position, model and elapsed time. Step counts depend on MFLUX progress output and client support. Captions, status messages and errors use Russian as in 1.2.2.
+- The plugin writes timing and job metadata to `~/Library/Logs/openclaw/local-mflux.jsonl`. A `saved` event confirms storage only. For delivery errors compare the tool result with the final reply and Gateway logs. The plugin log excludes prompts, image contents and file paths.
+- If the tool is available but instructions are missing, check Gateway logs for `tool promptGuidance blocked`. OpenClaw can disable prompt modifications by policy.
+
+## Offline tests
+
+Run from the repository root with Node.js 24+ and Python 3.9+. The tests use a stub SDK, simulated MFLUX commands, and temporary directories. They need no model weights, Gateway credentials or GPU.
+
+```sh
+node tests/registration.mjs
+node tests/config.mjs
+node tests/delivery.mjs
+/usr/bin/python3 -B tests/worker.py
+node tests/queue.mjs
+```
+
+## License
+
+[Apache License 2.0](LICENSE)
