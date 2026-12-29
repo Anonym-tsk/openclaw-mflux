@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { createMfluxTool } from "../local-mflux/dist/tool.js";
+import { createMfluxTool } from "../dist/tool.js";
 
 const png = Buffer.from("89504e470d0a1a0a" + "00".repeat(60) + "0000000049454e44ae426082", "hex");
 const mockRender = async (_job, _signal, notify) => {

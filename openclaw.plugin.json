@@ -1,6 +1,7 @@
 {
-  "id": "local-mflux",
-  "name": "Local MFLUX",
+  "id": "openclaw-mflux",
+  "legacyPluginIds": ["local-mflux"],
+  "name": "OpenClaw MFLUX",
   "description": "Generate images locally on Apple Silicon with FLUX.2 Klein, Z-Image Turbo and Qwen Image 2.1 Turbo. One queue serves all permitted agents.",
   "categories": [
     "other"

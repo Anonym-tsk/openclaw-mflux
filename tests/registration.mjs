@@ -3,11 +3,15 @@ import { readFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
 
 // Check the shipped plugin entry offline. Never open a live Gateway or media store.
-const base = new URL("../local-mflux/", import.meta.url);
+const base = new URL("../", import.meta.url);
 const json = async name => JSON.parse(await readFile(new URL(name, base), "utf8"));
 const meta = await json("package.json");
 const manifest = await json("openclaw.plugin.json");
 assert.equal(meta.version, "1.3.0");
+assert.equal(manifest.id, "openclaw-mflux");
+assert.equal(meta.name, manifest.id);
+assert.deepEqual(manifest.legacyPluginIds, ["local-mflux"]);
+assert.equal(manifest.name, "OpenClaw MFLUX");
 const modules = new Map([
   ["openclaw/plugin-sdk/plugin-entry", "export const definePluginEntry = entry => entry;"],
   ["openclaw/plugin-sdk/media-store", "export function saveMediaBuffer(){throw Error('unexpected write')}"]
@@ -21,6 +25,7 @@ const hooks = registerHooks({
 try {
   const {default: entry} = await import(new URL(meta.openclaw.extensions[0], base));
   assert.equal(entry.id, manifest.id);
+  assert.equal(entry.name, manifest.name);
   const registrations = [];
   entry.register({registerTool(factory,opts) { registrations.push({factory,opts}); }});
   assert.equal(registrations.length,1);
@@ -36,7 +41,9 @@ try {
   }
   assert(!rules.includes("/Users/") && !rules.includes("sourceReply"));
   for (const agentId of ["main","guest","studio"]) {
-    assert.equal(factory({agentId}).name,opts.name);
+    const tool = factory({agentId});
+    assert.equal(tool.name,opts.name);
+    assert.equal(tool.label,manifest.name);
     for (const flag of ["sandboxed","backgroundRun","memoryFlush"]) {
       assert.equal(factory({agentId,[flag]:true}),null);
     }

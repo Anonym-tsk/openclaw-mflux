@@ -1,6 +1,6 @@
 # OpenClaw MFLUX
 
-Generate images on an Apple Silicon Mac from [OpenClaw](https://github.com/openclaw/openclaw) chats. The `local-mflux` plugin gives permitted agents one optional tool, `mflux_generate`. It runs [MFLUX](https://github.com/mflux-community/mflux) on the Gateway host and queues requests across agents so only one image renders at a time.
+Generate images on an Apple Silicon Mac from [OpenClaw](https://github.com/openclaw/openclaw) chats. The `openclaw-mflux` plugin gives permitted agents one optional tool, `mflux_generate`. It runs [MFLUX](https://github.com/mflux-community/mflux) on the Gateway host and queues requests across agents so only one image renders at a time.
 
 ## What's new in 1.3.0
 
@@ -84,16 +84,44 @@ If you already have compatible weights elsewhere, set [`models.<mode>.path`](#op
 
 ## Install the OpenClaw plugin
 
-Review the code before installing. The plugin runs a Python worker and local MFLUX executables with the Gateway user's privileges.
+If you already installed `local-mflux`, follow the [migration steps](#migrate-from-local-mflux) first.
+
+### Install from GitHub
+
+With Git available on the Gateway host, [install directly from GitHub](https://docs.openclaw.ai/cli/plugins/install#git-repositories). Review the source before confirming. The plugin runs a Python worker and local MFLUX executables with the Gateway user's privileges.
 
 ```sh
-git clone https://github.com/Anonym-tsk/openclaw-mflux.git
-cd openclaw-mflux
-openclaw plugins install ./local-mflux
-openclaw plugins inspect local-mflux --runtime
+openclaw plugins install git:github.com/Anonym-tsk/openclaw-mflux
+openclaw plugins inspect openclaw-mflux --runtime
 ```
 
-For an existing installation, run `openclaw plugins install ./local-mflux --force` from the updated checkout. If your Gateway needs a restart, wait for queued work to finish first. Restarting drops the in-memory queue and ends incognito chats. Check that the plugin is enabled and reports version 1.3.0.
+Check that `openclaw-mflux` is enabled and registers `mflux_generate`.
+
+### Migrate from local-mflux
+
+The plugin ID changed from `local-mflux` to `openclaw-mflux`. The [manifest](openclaw.plugin.json) lists the old ID for compatibility. Avoid running two copies that register the same tool.
+
+1. Wait for active renders to finish. Back up your OpenClaw configuration, including any settings under `plugins.entries.local-mflux.config`.
+2. Preview removal with `openclaw plugins uninstall local-mflux --dry-run`. Review the output before running `openclaw plugins uninstall local-mflux`. Uninstalling can remove the old settings.
+3. [Install from GitHub](#install-from-github). Restore any custom settings under `plugins.entries.openclaw-mflux.config`. Update references to the plugin ID in your allow or deny lists. Keep existing `mflux_generate` tool permissions and model directories.
+4. Run `openclaw config validate` and `openclaw plugins inspect openclaw-mflux --runtime`. New jobs use `~/Library/Logs/openclaw/openclaw-mflux.jsonl`.
+
+### Update a Git installation
+
+Wait for queued work to finish. Stopping the Gateway drops the in-memory queue and ends incognito chats. Follow the [OpenClaw update instructions](https://docs.openclaw.ai/cli/plugins/uninstall-and-update) for your version.
+
+```sh
+openclaw gateway stop
+openclaw plugins update openclaw-mflux
+openclaw gateway start
+openclaw plugins inspect openclaw-mflux --runtime
+```
+
+### Install from a local checkout
+
+For development, run `openclaw plugins install .` from the repository root.
+
+### Allow the tool for an agent
 
 Grant `mflux_generate` only to the intended agents. Merge this example into the existing agent entry in your OpenClaw config, preserving its other allowed tools and restrictions. Replace `studio` with your agent ID.
 
@@ -133,13 +161,13 @@ For example, the agent can request a single render with these arguments.
 
 ## Optional configuration
 
-Add the following settings under `plugins.entries.local-mflux.config` in your OpenClaw configuration. All fields are optional. This example changes the default mode, the active render deadline, and two presets. Omitted values keep their defaults.
+Add the following settings under `plugins.entries.openclaw-mflux.config` in your OpenClaw configuration. All fields are optional. This example changes the default mode, the active render deadline, and two presets. Omitted values keep their defaults.
 
 ```json
 {
   "plugins": {
     "entries": {
-      "local-mflux": {
+      "openclaw-mflux": {
         "config": {
           "binDir": "~/.local/bin",
           "defaultMode": "fast",
@@ -173,7 +201,7 @@ Add the following settings under `plugins.entries.local-mflux.config` in your Op
 
 Use absolute paths or `~/` paths for directories. Keep `binDir` under trusted administrator control. Explicit tool arguments override width, height, mode and steps for one request. The model cannot pass a custom executable, weights path, deadline or extra CLI flags. Configuring a path changes the weights directory only. Each mode keeps its own base model and CLI.
 
-Run `openclaw config validate` after editing. Check the [manifest](local-mflux/openclaw.plugin.json) for the full schema.
+Run `openclaw config validate` after editing. Check the [manifest](openclaw.plugin.json) for the full schema.
 
 ## Delivery, queue and privacy
 
@@ -182,7 +210,7 @@ Run `openclaw config validate` after editing. Check the [manifest](local-mflux/o
 - Incognito chats also save PNGs on disk. A client that shows an unprocessed response can expose the local media path. The CLI receives the prompt as a process argument. Treat generated files and chat history as private.
 - A FIFO queue serializes renders within a Gateway. A file lock under `~/Library/Caches/mflux-image-gen/` also prevents concurrent plugin renders across processes for that user. Independent terminal runs do not participate. OpenClaw may enforce a shorter overall deadline.
 - Progress updates include queue position, model and elapsed time. Step counts depend on MFLUX progress output and client support. Captions, status messages and errors are in English.
-- The plugin writes timing and job metadata to `~/Library/Logs/openclaw/local-mflux.jsonl`. A `saved` event confirms storage only. For delivery errors compare the tool result with the final reply and Gateway logs. The plugin log excludes prompts, image contents and file paths.
+- The plugin writes timing and job metadata to `~/Library/Logs/openclaw/openclaw-mflux.jsonl`. A `saved` event confirms storage only. For delivery errors compare the tool result with the final reply and Gateway logs. The plugin log excludes prompts, image contents and file paths.
 - If the tool is available but instructions are missing, check Gateway logs for `tool promptGuidance blocked`. OpenClaw can disable prompt modifications by policy.
 
 ## Offline tests

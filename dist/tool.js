@@ -94,7 +94,7 @@ export function createMfluxTool(ctx, save, {config = resolveConfig(), run = rend
   if (!allowed(ctx)) return null;
   const steps = Array.from(config.modes, ([mode, preset]) => mode + " " + preset.steps).join(", ");
   return {
-    name: "mflux_generate", label: "Local MFLUX",
+    name: "mflux_generate", label: "OpenClaw MFLUX",
     description: "Generate one local image per call. Follow the user's mode. Write the scene in English. Omit size and steps unless requested. On success copy the two returned lines verbatim into your final answer, including MEDIA: on its own line. No code fences, extra tools, file searches or retries. On failure report the error only.",
     catalogMode: "direct-only",
     parameters: {

@@ -4,7 +4,7 @@ import { appendFile, mkdir } from "node:fs/promises";
 
 // Shared across all tool factories in this Gateway. Python also serializes
 // independent processes on generation.lock, including old skill v2 calls.
-const key = Symbol.for("openclaw.local-mflux.fifo.v1");
+const key = Symbol.for("openclaw-mflux.fifo.v1");
 const queue = globalThis[key] ??= {active:false, pending:[]};
 let writes=Promise.resolve();
 let warned=false;
@@ -14,9 +14,9 @@ export function record(fields) {
   const line=JSON.stringify({time:new Date().toISOString(), ...fields}) + "\n";
   writes=writes.then(async () => {
     await mkdir(dir,{recursive:true, mode:0o700});
-    await appendFile(join(dir,"local-mflux.jsonl"),line,{mode:0o600});
+    await appendFile(join(dir,"openclaw-mflux.jsonl"),line,{mode:0o600});
   }).catch(() => {
-    if (!warned) console.warn("[local-mflux] Job log is not writable.");
+    if (!warned) console.warn("[openclaw-mflux] Job log is not writable.");
     warned=true;
   });
   return writes;

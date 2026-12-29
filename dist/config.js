@@ -10,7 +10,7 @@ const presets = {
 function directory(value, key) {
   if (typeof value !== "string" || /[\x00-\x1f]/.test(value) ||
       !(isAbsolute(value) || value.startsWith("~/"))) {
-    throw new Error(`local-mflux: ${key} must be an absolute path or start with ~/`);
+    throw new Error(`openclaw-mflux: ${key} must be an absolute path or start with ~/`);
   }
   return value.startsWith("~/") ? join(homedir(), value.slice(2)) : value;
 }
@@ -28,7 +28,7 @@ export function resolveConfig(config = {}) {
     const { path = base.path, steps = base.steps, guidance = base.guidance } = models[mode] ?? {};
     if (!Number.isSafeInteger(steps) || steps <= 0 ||
         (guidance !== undefined && (!Number.isFinite(guidance) || guidance < 0 || mode === "quality"))) {
-      throw new Error(`local-mflux: invalid settings for models.${mode}`);
+      throw new Error(`openclaw-mflux: invalid settings for models.${mode}`);
     }
     modes.set(mode, {
       model: base.model, path: directory(path, `models.${mode}.path`), steps, guidance
@@ -36,7 +36,7 @@ export function resolveConfig(config = {}) {
   }
   if (!modes.has(defaultMode) || !["float16","default"].includes(computePrecision) ||
       ![width,height,timeoutSeconds,mlxCacheLimitGb].every(n => Number.isSafeInteger(n) && n > 0)) {
-    throw new Error("local-mflux: invalid generation defaults");
+    throw new Error("openclaw-mflux: invalid generation defaults");
   }
   return {
     binDir: directory(binDir, "binDir"), defaultMode, width, height, modes,

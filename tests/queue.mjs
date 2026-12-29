@@ -3,10 +3,10 @@ import {mkdtemp, mkdir, writeFile, rm, readFile} from "node:fs/promises";
 import {homedir,tmpdir} from "node:os";
 import {join} from "node:path";
 import {setTimeout as delay} from "node:timers/promises";
-import {createMfluxTool} from "../local-mflux/dist/tool.js";
-import {record} from "../local-mflux/dist/queue.js";
+import {createMfluxTool} from "../dist/tool.js";
+import {record} from "../dist/queue.js";
 
-const tmp=await mkdtemp(join(tmpdir(),"local-mflux-tests-"));
+const tmp=await mkdtemp(join(tmpdir(),"openclaw-mflux-tests-"));
 const originalHome=process.env.HOME;
 process.env.HOME=tmp;
 try {
@@ -94,7 +94,7 @@ pathlib.Path(argv[argv.index('--output')+1]).write_bytes(
   const result=await simulated.execute("8",{prompt:"never logged"});
   assert(result.details.timedOut && result.details.timeoutMs===600000);
   await record({event:"test_end"});
-  const data=await readFile(join(tmp,"Library/Logs/openclaw/local-mflux.jsonl"),"utf8");
+  const data=await readFile(join(tmp,"Library/Logs/openclaw/openclaw-mflux.jsonl"),"utf8");
   assert(!data.includes("test-secret")&&!data.includes("never logged")&&!data.includes("prompt"));
   const logs=data.trim().split("\n").map(line=>JSON.parse(line));
   for (const event of ["saved","queued","started","cancelled","error","timeout"])assert(logs.some(l=>l.event===event));

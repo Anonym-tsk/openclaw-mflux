@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { resolveConfig } from "../local-mflux/dist/config.js";
-import { createMfluxTool } from "../local-mflux/dist/tool.js";
+import { resolveConfig } from "../dist/config.js";
+import { createMfluxTool } from "../dist/tool.js";
 
-const {configSchema} = JSON.parse(await readFile(new URL("../local-mflux/openclaw.plugin.json", import.meta.url)));
+const {configSchema} = JSON.parse(await readFile(new URL("../openclaw.plugin.json", import.meta.url)));
 function defaults(schema) {
   if (schema.type !== "object") return schema.default;
   assert.equal(schema.additionalProperties,false);
@@ -17,9 +17,9 @@ for (const bad of [
   {mlxCacheLimitGb:-1}, {computePrecision:"float32"}, {binDir:"./bin"},
   {models:{fast:{path:"weights"}}}, {models:{ultra:{steps:0}}},
   {models:{quality:{guidance:1}}}, {models:{fast:{guidance:-1}}}
-]) assert.throws(()=>resolveConfig(bad),/local-mflux/);
+]) assert.throws(()=>resolveConfig(bad),/openclaw-mflux/);
 
-const home=await mkdtemp(join(tmpdir(),"local-mflux-config-"));
+const home=await mkdtemp(join(tmpdir(),"openclaw-mflux-config-"));
 const originalHome=process.env.HOME;
 process.env.HOME=home;
 try {

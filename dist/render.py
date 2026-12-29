@@ -197,7 +197,7 @@ def main():
                 time.sleep(0.2)
         if CANCELLED:
             return 130
-        with tempfile.TemporaryDirectory(prefix="local-mflux-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="openclaw-mflux-") as tmp:
             return render(job, lock, Path(tmp))
 
 
