@@ -84,8 +84,6 @@ If you already have compatible weights elsewhere, set [`models.<mode>.path`](#op
 
 ## Install the OpenClaw plugin
 
-If you already installed `local-mflux`, follow the [migration steps](#migrate-from-local-mflux) first.
-
 ### Install from GitHub
 
 With Git available on the Gateway host, [install directly from GitHub](https://docs.openclaw.ai/cli/plugins/install#git-repositories). Review the source before confirming. The plugin runs a Python worker and local MFLUX executables with the Gateway user's privileges.
@@ -96,15 +94,6 @@ openclaw plugins inspect openclaw-mflux --runtime
 ```
 
 Check that `openclaw-mflux` is enabled and registers `mflux_generate`.
-
-### Migrate from local-mflux
-
-The plugin ID changed from `local-mflux` to `openclaw-mflux`. The [manifest](openclaw.plugin.json) lists the old ID for compatibility. Avoid running two copies that register the same tool.
-
-1. Wait for active renders to finish. Back up your OpenClaw configuration, including any settings under `plugins.entries.local-mflux.config`.
-2. Preview removal with `openclaw plugins uninstall local-mflux --dry-run`. Review the output before running `openclaw plugins uninstall local-mflux`. Uninstalling can remove the old settings.
-3. [Install from GitHub](#install-from-github). Restore any custom settings under `plugins.entries.openclaw-mflux.config`. Update references to the plugin ID in your allow or deny lists. Keep existing `mflux_generate` tool permissions and model directories.
-4. Run `openclaw config validate` and `openclaw plugins inspect openclaw-mflux --runtime`. New jobs use `~/Library/Logs/openclaw/openclaw-mflux.jsonl`.
 
 ### Update a Git installation
 
